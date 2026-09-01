@@ -465,6 +465,26 @@ export class Client extends GameShell {
     private tutComId: number = -1;
     private tutComMessage: string | null = null;
     private tutFlashIcon: number = -1;
+    /// ★★ HIDE THE TUTORIAL TAB BLINK WITHOUT DISARMING IT. Set by the rs-vla
+    /// host when the tutorial's training wheels are suppressed: the agent
+    /// learning from these frames must not be able to "click the flashing
+    /// thing", so the blink must not be drawn.
+    ///
+    /// It cannot be suppressed at the server instead, which is where every
+    /// other wheel is suppressed. `TUT_FLASH` does two jobs: it draws the
+    /// blink, and it ARMS the acknowledgement below — the client sends
+    /// `TUT_CLICKSIDE` only while `tutFlashIcon` names the tab just opened,
+    /// and that packet is what advances `%tutorial` past every tab step. Drop
+    /// the packet and the tutorial can never leave step 20, no matter what the
+    /// player clicks. So the packet still arrives and still arms the ack; only
+    /// the DISPLAY is removed, which is the part that is actually a hint.
+    ///
+    /// ★ The tab switch in the `TUT_FLASH` handler stays too, and is also
+    /// load-bearing: when the flashed tab is already open the client switches
+    /// away from it, which is what guarantees the player has to click. Without
+    /// it the very next redraw would satisfy the ack condition and advance the
+    /// step with no click at all.
+    public hideTutFlash: boolean = false;
 
     private chatEffects: number = 0;
     private splitPrivateChat: number = 0;
@@ -4000,7 +4020,13 @@ export class Client extends GameShell {
             this.areaMap?.draw(550, 4);
         }
 
-        if (this.tutFlashIcon !== -1) {
+        // ★ The blink is animated by redrawing the icons every frame and
+        // skipping the sprite on half the cycles. With the blink hidden there
+        // is nothing to animate, so this forced redraw is pure cost. The
+        // acknowledgement does not depend on it: `iconLoop` sets `redrawIcons`
+        // when a tab is actually clicked, which is the moment the ack below is
+        // meant to fire.
+        if (this.tutFlashIcon !== -1 && !this.hideTutFlash) {
             this.redrawIcons = true;
         }
 
@@ -4010,6 +4036,12 @@ export class Client extends GameShell {
                 this.out.p1Enc(ClientProt.TUT_CLICKSIDE);
                 this.out.p1(this.activeIcon);
             }
+
+            // ★★ THE ONLY THING `hideTutFlash` CHANGES. Every condition below
+            // reads this instead of `this.tutFlashIcon`, so with the flash
+            // hidden the icon is simply always drawn and no tab ever blinks.
+            // The ack above deliberately still reads the real field.
+            const flashIcon: number = this.hideTutFlash ? -1 : this.tutFlashIcon;
 
             this.redrawIcons = false;
             this.areaBackhmid1?.setPixels();
@@ -4034,31 +4066,31 @@ export class Client extends GameShell {
                     }
                 }
 
-                if (this.sideIcon[0] !== -1 && (this.tutFlashIcon !== 0 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[0] !== -1 && (flashIcon !== 0 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[0]?.plotSprite(29, 13);
                 }
 
-                if (this.sideIcon[1] !== -1 && (this.tutFlashIcon !== 1 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[1] !== -1 && (flashIcon !== 1 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[1]?.plotSprite(53, 11);
                 }
 
-                if (this.sideIcon[2] !== -1 && (this.tutFlashIcon !== 2 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[2] !== -1 && (flashIcon !== 2 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[2]?.plotSprite(82, 11);
                 }
 
-                if (this.sideIcon[3] !== -1 && (this.tutFlashIcon !== 3 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[3] !== -1 && (flashIcon !== 3 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[3]?.plotSprite(115, 12);
                 }
 
-                if (this.sideIcon[4] !== -1 && (this.tutFlashIcon !== 4 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[4] !== -1 && (flashIcon !== 4 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[4]?.plotSprite(153, 13);
                 }
 
-                if (this.sideIcon[5] !== -1 && (this.tutFlashIcon !== 5 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[5] !== -1 && (flashIcon !== 5 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[5]?.plotSprite(180, 11);
                 }
 
-                if (this.sideIcon[6] !== -1 && (this.tutFlashIcon !== 6 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[6] !== -1 && (flashIcon !== 6 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[6]?.plotSprite(208, 13);
                 }
             }
@@ -4087,27 +4119,27 @@ export class Client extends GameShell {
                     }
                 }
 
-                if (this.sideIcon[8] !== -1 && (this.tutFlashIcon !== 8 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[8] !== -1 && (flashIcon !== 8 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[7]?.plotSprite(74, 2);
                 }
 
-                if (this.sideIcon[9] !== -1 && (this.tutFlashIcon !== 9 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[9] !== -1 && (flashIcon !== 9 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[8]?.plotSprite(102, 3);
                 }
 
-                if (this.sideIcon[10] !== -1 && (this.tutFlashIcon !== 10 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[10] !== -1 && (flashIcon !== 10 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[9]?.plotSprite(137, 4);
                 }
 
-                if (this.sideIcon[11] !== -1 && (this.tutFlashIcon !== 11 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[11] !== -1 && (flashIcon !== 11 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[10]?.plotSprite(174, 2);
                 }
 
-                if (this.sideIcon[12] !== -1 && (this.tutFlashIcon !== 12 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[12] !== -1 && (flashIcon !== 12 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[11]?.plotSprite(201, 2);
                 }
 
-                if (this.sideIcon[13] !== -1 && (this.tutFlashIcon !== 13 || Client.loopCycle % 20 < 10)) {
+                if (this.sideIcon[13] !== -1 && (flashIcon !== 13 || Client.loopCycle % 20 < 10)) {
                     this.sideicons[12]?.plotSprite(226, 2);
                 }
             }
